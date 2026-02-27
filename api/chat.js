@@ -5,20 +5,23 @@ const client = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
-export async function POST(request) {
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
+
   try {
-    const body = await request.json();
-    const { messages, system } = body;
+    const { messages, system } = req.body;
 
     if (!process.env.OPENAI_API_KEY) {
       console.error("OPENAI_API_KEY não configurada");
-      return new Response(
-        JSON.stringify({ error: "OPENAI_API_KEY não configurada." }),
-        { status: 500, headers: { "Content-Type": "application/json" } }
-      );
+      res
+        .status(500)
+        .json({ error: "OPENAI_API_KEY não configurada no servidor." });
+      return;
     }
 
-    // Monta as mensagens no formato que a OpenAI espera
     const openAiMessages = [
       { role: "system", content: system },
       ...messages.map((m) => ({
@@ -28,7 +31,7 @@ export async function POST(request) {
     ];
 
     const completion = await client.chat.completions.create({
-      model: "gpt-4.1-mini", // pode trocar depois se quiser
+      model: "gpt-4.1-mini", // você pode trocar depois se quiser
       messages: openAiMessages,
       temperature: 0.4,
     });
@@ -37,16 +40,13 @@ export async function POST(request) {
       completion.choices?.[0]?.message?.content?.trim() ||
       "Não consegui gerar uma resposta agora.";
 
-    // Formato que o front espera
-    return Response.json({
+    res.status(200).json({
       content: [{ text: replyText }],
     });
   } catch (error) {
     console.error("Erro em /api/chat:", error);
-
-    return new Response(
-      JSON.stringify({ error: "Erro ao processar a requisição." }),
-      { status: 500, headers: { "Content-Type": "application/json" } }
-    );
+    res
+      .status(500)
+      .json({ error: "Erro ao processar a requisição no servidor." });
   }
 }
